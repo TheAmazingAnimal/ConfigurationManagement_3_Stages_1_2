@@ -1,0 +1,14 @@
+# Служебные файлы Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Результаты сборки
+out/
+*.bin
+
+# Настройки редакторов и системы
+.idea/
+.vscode/
+.DS_Store
