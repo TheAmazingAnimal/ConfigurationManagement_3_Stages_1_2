@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from assembler import format_fields, parse_program  # noqa: E402
+from assembler import parse_program  # noqa: E402
 
 SPEC_PROGRAM = ROOT / "programs" / "spec_test.csv"
 
@@ -26,11 +26,6 @@ class TestParser(unittest.TestCase):
         """Поля всех команд совпадают с тестами спецификации."""
         text = SPEC_PROGRAM.read_text(encoding="utf-8")
         self.assertEqual(parse_program(text), EXPECTED_PROGRAM)
-
-    def test_format_fields(self):
-        """Поля выводятся в том же виде, что в спецификации."""
-        self.assertEqual(format_fields(EXPECTED_PROGRAM[1]),
-                         "A=32, B=59, C=984, D=199")
 
     def test_comments_and_empty_lines(self):
         """Комментарии и пустые строки пропускаются."""

@@ -1,10 +1,14 @@
-"""Ассемблер УВМ: перевод программы в промежуточное представление."""
+"""Ассемблер УВМ.
+
+Текст программы переводится в промежуточное представление (список
+словарей), а затем в машинный код, который записывается в файл.
+"""
 
 import argparse
 import csv
 import sys
 
-from spec import FIELDS, OPCODES
+from spec import COMMAND_SIZE, LAYOUTS, OPCODES
 
 
 def parse_number(text, line_number):
@@ -24,7 +28,7 @@ def parse_command(row, line_number):
         raise ValueError(
             f"строка {line_number}: неизвестная команда '{name}'")
 
-    fields = list(FIELDS[name])
+    fields = list(LAYOUTS[name])
     fields.remove("A")
     values = row[1:]
     if len(values) != len(fields):
@@ -52,10 +56,42 @@ def parse_program(text):
     return program
 
 
-def format_fields(command):
-    """Вернуть поля команды в виде 'A=33, B=241, C=940'."""
-    fields = FIELDS[command["name"]]
-    return ", ".join(f"{field}={command[field]}" for field in fields)
+def encode_command(command):
+    """Превратить словарь-команду в 12 байт машинного кода.
+
+    Каждое поле сдвигается к своему первому биту и добавляется
+    к общему числу. Младший байт числа записывается первым.
+    """
+    name = command["name"]
+    number = 0
+    for field, (start, size) in LAYOUTS[name].items():
+        value = command[field]
+        limit = 2 ** size
+        if value < 0 or value >= limit:
+            raise ValueError(
+                f"команда '{name}': поле {field}={value} "
+                f"должно быть от 0 до {limit - 1}")
+        number = number | (value << start)
+    return number.to_bytes(COMMAND_SIZE, "little")
+
+
+def assemble(program):
+    """Превратить список команд в машинный код всей программы."""
+    code = b""
+    for command in program:
+        code += encode_command(command)
+    return code
+
+
+def format_bytes(data):
+    """Вернуть байты в виде '0x61, 0x3C, 0x00'."""
+    return ", ".join(f"0x{byte:02X}" for byte in data)
+
+
+def print_code(code):
+    """Вывести машинный код: одна команда на строке."""
+    for start in range(0, len(code), COMMAND_SIZE):
+        print(format_bytes(code[start:start + COMMAND_SIZE]))
 
 
 def parse_arguments():
@@ -74,13 +110,16 @@ def main():
     try:
         with open(args.source, encoding="utf-8") as file:
             program = parse_program(file.read())
+        code = assemble(program)
+        with open(args.output, "wb") as file:
+            file.write(code)
     except (OSError, ValueError) as error:
         print(f"Ошибка: {error}", file=sys.stderr)
         return 1
 
     if args.test:
-        for command in program:
-            print(format_fields(command))
+        print_code(code)
+    print(f"Размер двоичного файла: {len(code)} байт")
     return 0
 
 
